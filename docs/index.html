@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유통기한 임박 품목 (걷는 뼈대 v0.1.0)</title>
+<style>
+  body { font-family: system-ui, "Malgun Gothic", sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  label { margin-right: 1rem; }
+  ul { list-style: none; padding: 0; }
+  li { padding: .5rem .75rem; border-bottom: 1px solid #ddd; }
+  li.overdue { background: #fde8e8; }
+  .tag { font-weight: bold; margin-right: .5rem; }
+  .note { color: #555; }
+  .excluded { margin-top: 1.5rem; padding: .5rem .75rem; background: #f4f4f4; }
+</style>
+</head>
+<body>
+<h1>유통기한 임박 품목</h1>
+<p class="note">합성(지어낸) 샘플 데이터입니다. 기준일 −3일부터 +5일까지의 품목만 보입니다.</p>
+<p>
+  <label>기준일 <input type="date" id="base"></label>
+  <label>데이터
+    <select id="src">
+      <option value="data/items.csv">샘플 6줄</option>
+      <option value="data/items-bad.csv">잘못된 줄 시험 4줄</option>
+    </select>
+  </label>
+</p>
+<div id="out"></div>
+<div id="excluded"></div>
+<script src="process.js"></script>
+<script>
+  var baseEl = document.getElementById("base"), srcEl = document.getElementById("src");
+  var out = document.getElementById("out"), exc = document.getElementById("excluded");
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function render(rows) {
+    var r = ExpiryRules.process(rows, baseEl.value);
+    if (r.state === "no-base") out.innerHTML = "<p>기준일을 고르세요</p>";
+    else if (r.state === "empty") out.innerHTML = "<p>해당 품목 없음</p>";
+    else out.innerHTML = "<ul>" + r.shown.map(function (x) {
+      return '<li class="' + (x.overdue ? "overdue" : "") + '">' + (x.overdue ? '<span class="tag">기한 지남</span>' : "") + esc(x.exp) + " · " + esc(x.name) + "</li>";
+    }).join("") + "</ul>";
+    exc.innerHTML = r.excluded.length ? '<div class="excluded"><strong>' + r.excluded.length + "줄 제외</strong><ul>" +
+      r.excluded.map(function (e) { return "<li>" + esc(e.row["이름"] || "(이름 없음)") + " / " + esc(e.row["유통기한"] || "(비어 있음)") + " → " + esc(e.reasons.join(" · ")) + "</li>"; }).join("") + "</ul></div>" : "";
+  }
+  var rows = [];
+  function load() {
+    fetch(srcEl.value).then(function (r) { return r.text(); }).then(function (t) { rows = ExpiryRules.parseCsv(t); render(rows); });
+  }
+  baseEl.addEventListener("input", function () { render(rows); });
+  srcEl.addEventListener("change", load);
+  load();
+</script>
+</body>
+</html>
+
